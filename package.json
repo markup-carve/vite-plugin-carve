@@ -30,7 +30,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@markup-carve/carve": "github:markup-carve/carve-js#1d178d19b6171150dc1156c9dd92cbfca3624387"
+    "@markup-carve/carve": "github:markup-carve/carve-js#f920e3444d2c35a5570659c60be33b50912003d9"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
