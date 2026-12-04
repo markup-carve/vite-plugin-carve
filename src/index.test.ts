@@ -22,6 +22,13 @@ test('renders crv modules to html exports', async () => {
   assert.match(result.code, /export default html/)
 })
 
+test('C2-B-238 and C2-B-119 render the leaf extension line and a glued div name', async () => {
+  const result = await transform(carvePlugin(), '::youtube[dQw4w9WgXcQ]{title="T" width=640}\n\n:::note\nA note.\n:::\n', '/tmp/leaf.crv')
+  assert.ok(result && typeof result !== 'string')
+  assert.match(result.code ?? '', /<div class=\\"ext-youtube\\" title=\\"T\\" width=\\"640\\">dQw4w9WgXcQ<\/div>/)
+  assert.match(result.code ?? '', /<aside class=\\"admonition note\\"/)
+})
+
 test('C2-H-137 routes 0.2 HTML options and keeps raw HTML off by default', async () => {
   const source = '```=html\n<b>x</b>\n```'
   const escaped = await transform(carvePlugin(), source, '/tmp/raw.crv')
@@ -191,7 +198,12 @@ test('an include warning names the included file it arose in', async () => {
 test('leaves lint hints out unless they are asked for', async () => {
   const source = 'Text.\n\n---\n\nMore.\n'
   assert.deepEqual(await warningsFor({ lint: true, includes: false }, source, '/tmp/example.crv'), [])
-  assert.deepEqual(await warningsFor({ lint: { hints: true }, includes: false }, source, '/tmp/example.crv'), [
+  assert.deepEqual(await warningsFor({ lint: { hints: true }, includes: false }, source, '/tmp/example.crv'), [])
+})
+
+test('reports upgrade-only lint hints when their rule is enabled', async () => {
+  const source = 'Text.\n\n---\n\nMore.\n'
+  assert.deepEqual(await warningsFor({ lint: { hints: true, upgrade: true }, includes: false }, source, '/tmp/example.crv'), [
     // U-044 and C2-B-160: hyphens are text in 0.2.
     'This line of "---" is text in Carve 0.2. Write "***" for a thematic break. [thematic-break-spelling] (line 3, column 1)',
   ])

@@ -6,19 +6,23 @@ Rendering is done by the Carve engine (`@markup-carve/carve`), so an engine
 change can alter output with no plugin diff. Engine bumps therefore get an
 entry of their own.
 
-## Unreleased
+## Unreleased (0.2)
 
 ## 0.2.0 - 2026-11-27
-
 ### Breaking
 
 - The plugin uses the public Carve 0.2 parser, include resolver, HTML renderer,
   and lint API, so `.crv` files are read as Carve 0.2. Include dependencies
   remain watched by Vite, and diagnostics retain their file and source
-  location (#42).
+  location (#42, #44).
 - `render` accepts Carve 0.2 HTML options. The engine keeps raw HTML disabled
   and unsafe URL schemes denied by default (#42).
 - Engine: requires the Carve 0.2 engine (`@markup-carve/carve` 0.2).
+
+### Improvements
+
+- `lint: { upgrade: true }` reports the 0.1 migration notices (#52).
+- Pages render the late Carve 0.2 syntax: leaf extension lines (`::youtube[ID]`), glued div names (`:::note`) and snippets (#54).
 
 ## 0.1.4 - 2026-11-12
 
