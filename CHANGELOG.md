@@ -6,7 +6,9 @@ Rendering is done by the Carve engine (`@markup-carve/carve`), so an engine
 change can alter output with no plugin diff. Engine bumps therefore get an
 entry of their own.
 
-## Unreleased (0.2)
+## Unreleased
+
+## 0.2.0 - 2026-12-04
 
 ### Breaking
 

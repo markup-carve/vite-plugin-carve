@@ -20,10 +20,14 @@ The default export is rendered HTML. Named exports:
 - `html`
 - `source`
 
-The `main` branch uses the unreleased Carve 0.2 engine. The import path and
-the `html` and `source` exports stay the same. The engine is pinned to one
-commit of its `main` branch, so installing this branch needs git and builds
-the engine from that commit.
+Install the 0.2 plugin and Vite 5 or 6 from npm:
+
+```sh
+npm install @markup-carve/vite-plugin-carve@^0.2 vite@^6
+```
+
+The import path and the `html` and `source` exports stay the same. The plugin
+uses the published Carve 0.2 engine.
 
 File-backed modules expand `{{ path }}` directives by default. Paths resolve
 relative to the document and cannot escape Vite's project root. Set
