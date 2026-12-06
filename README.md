@@ -1,5 +1,9 @@
 # vite-plugin-carve
 
+[![CI](https://img.shields.io/github/actions/workflow/status/markup-carve/vite-plugin-carve/ci.yml?branch=main&label=CI)](https://github.com/markup-carve/vite-plugin-carve/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/@markup-carve/vite-plugin-carve)](https://www.npmjs.com/package/@markup-carve/vite-plugin-carve)
+[![License](https://img.shields.io/github/license/markup-carve/vite-plugin-carve)](LICENSE)
+
 This Vite plugin imports `.crv` documents as rendered HTML for projects using [Carve](https://markup-carve.github.io/carve/).
 
 ## Install
