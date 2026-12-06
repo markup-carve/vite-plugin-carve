@@ -32,7 +32,3 @@ import html, { source } from './intro.crv'
 - [Carve documentation](https://markup-carve.github.io/carve/)
 - [Plugin usage and options](docs/usage.md)
 - [Development guide](docs/development.md)
-
-## License
-
-[MIT](LICENSE)
