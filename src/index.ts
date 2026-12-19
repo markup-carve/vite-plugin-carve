@@ -8,6 +8,7 @@ import {
   type IncludeConfig,
   type IncludeResolver,
   type LintOptions,
+  type LintPlatform,
   type RenderOptions,
 } from '@markup-carve/carve'
 import { fileSystemResolver } from '@markup-carve/carve/node'
@@ -30,8 +31,12 @@ export interface CarveLintOptions {
   hints?: boolean
   /** Include Carve 0.1 migration notices when linting Carve 0.2 documents. */
   upgrade?: boolean
-  /** Opt-in rules to run in addition to the defaults. */
+  /** Turn rules `on` or `off`, such as the style rules Carve 0.2.3 leaves off. */
+  rules?: LintOptions['rules']
+  /** Opt-in rules to run in addition to the defaults. Shorthand for `rules: { name: 'on' }`. */
   enabledRules?: readonly string[]
+  /** Platforms whose own lint rules run too, such as `['github']`. */
+  platforms?: readonly LintPlatform[]
 }
 
 const DEFAULT_INCLUDE = /\.crv$/
@@ -125,8 +130,16 @@ export default function carvePlugin(options: CarvePluginOptions = {}): Plugin {
       }
       if (options.lint) {
         const selected = options.lint === true ? {} : options.lint
-        const rules = Object.fromEntries((selected.enabledRules ?? []).map((name) => [name, 'on'])) as LintOptions['rules']
-        for (const entry of lint(source, { includes, extensions: renderOptions.extensions, rules, upgrade: selected.upgrade })) {
+        const rules: Record<string, 'on' | 'off'> = { ...selected.rules }
+        for (const name of selected.enabledRules ?? []) rules[name] = 'on'
+        const lintOptions: LintOptions = {
+          includes,
+          extensions: renderOptions.extensions,
+          rules: rules as LintOptions['rules'],
+          platforms: selected.platforms,
+          upgrade: selected.upgrade,
+        }
+        for (const entry of lint(source, lintOptions)) {
           if (entry.severity === 'hint' && !selected.hints) continue
           report(entry)
         }

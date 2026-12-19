@@ -217,6 +217,35 @@ test('runs opt-in lint rules named in enabledRules', async () => {
   assert.match(warnings[0] ?? '', /\[non-descriptive-link-text\] \(line 1, column 5\)$/)
 })
 
+test('turns a style rule on or a default rule off through the rules map', async () => {
+  // heading-marker-mixed reports at hint severity, so hints: true shows it.
+  const source = '= A\n\n## B\n\nSee [x](#nope).\n'
+  const codes = async (lint: object) =>
+    (await warningsFor({ lint, includes: false }, source, '/tmp/example.crv')).map((warning) => /\[([a-z-]+)\]/.exec(warning)?.[1])
+  assert.deepEqual(await codes({ hints: true }), ['broken-fragment-link'])
+  assert.deepEqual(await codes({ hints: true, rules: { 'heading-marker-mixed': 'on' } }), ['heading-marker-mixed', 'broken-fragment-link'])
+  assert.deepEqual(await codes({ hints: true, rules: { 'broken-fragment-link': 'off' } }), [])
+})
+
+test('enabledRules turns a rule on even when the rules map has it off', async () => {
+  const source = '= A\n\n## B\n'
+  const lint = { hints: true, rules: { 'heading-marker-mixed': 'off' }, enabledRules: ['heading-marker-mixed'] } as const
+  const warnings = await warningsFor({ lint, includes: false }, source, '/tmp/example.crv')
+  assert.equal(warnings.length, 1)
+  assert.match(warnings[0] ?? '', /\[heading-marker-mixed\]/)
+})
+
+test('runs platform rules only for the listed platforms', async () => {
+  const source = 'Thanks @alice for fixing #12.\n'
+  assert.deepEqual(await warningsFor({ lint: true, includes: false }, source, '/tmp/example.crv'), [])
+  const codes = (await warningsFor({ lint: { platforms: ['github'] }, includes: false }, source, '/tmp/example.crv'))
+    .map((warning) => /\[([a-z-]+)\]/.exec(warning)?.[1])
+  assert.deepEqual(codes.sort(), ['platform-issue-reference', 'platform-mention-token'])
+  const silenced = await warningsFor({ lint: { platforms: ['github'], rules: { 'platform-mention-token': 'off' } }, includes: false }, source, '/tmp/example.crv')
+  assert.equal(silenced.length, 1)
+  assert.match(silenced[0] ?? '', /\[platform-issue-reference\]/)
+})
+
 test('a render loss in an included file names that file', async () => {
   const root = mkdtempSync(join(tmpdir(), 'vite-carve-loss-'))
   try {
