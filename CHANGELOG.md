@@ -8,6 +8,18 @@ entry of their own.
 
 ## Unreleased
 
+## 0.2.1 - 2026-12-19
+
+### Improvements
+
+- `lint` takes a `rules` map that turns a rule `on` or `off`, and a
+  `platforms` list (`['github']`) for the GitHub mention and issue-reference
+  checks. `enabledRules` stays as a shorthand for turning rules on (#62).
+- Engine: requires Carve 0.2.3 (`@markup-carve/carve` `^0.2.3`). Eight style
+  lint rules, such as `heading-marker-mixed`, are now off unless `rules` turns
+  them on, and attributes after a fence opener (```` ```js {.x} ````) reach the
+  code block (#61).
+
 ## 0.2.0 - 2026-12-04
 
 ### Breaking
