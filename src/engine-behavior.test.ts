@@ -79,9 +79,10 @@ test('a blanked destination scheme reaches the Vite log', async () => {
   }
 })
 
-test('Carve 0.2.3 leaves the style lint rules off under lint: true', async () => {
+test('Carve 0.2.3 leaves the style lint rules off by default', async () => {
+  // Engine 0.2.0 reported heading-marker-mixed here; it is a hint, so hints: true.
   const warnings: string[] = []
-  await render(carvePlugin({ lint: true, includes: false }), '= A\n\n## B\n', '/tmp/x.crv', { warn: (message: string) => warnings.push(message) })
+  await render(carvePlugin({ lint: { hints: true }, includes: false }), '= A\n\n## B\n', '/tmp/x.crv', { warn: (message: string) => warnings.push(message) })
 
   assert.deepEqual(warnings, [])
 })
