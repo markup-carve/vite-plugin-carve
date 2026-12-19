@@ -30,7 +30,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@markup-carve/carve": "^0.2.0"
+    "@markup-carve/carve": "^0.2.3"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
