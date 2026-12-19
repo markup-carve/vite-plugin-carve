@@ -41,10 +41,30 @@ Carve parse diagnostics and render losses, such as a blanked `javascript:` link,
 carve({ lint: true })
 ```
 
-Advisory `Hint` findings are omitted by default. Set `hints: true` to report them. Migration notices such as `thematic-break-spelling` are also omitted by default; set `upgrade: true` to include them. Use `enabledRules` for opt-in lint rules.
+Advisory `Hint` findings are omitted by default. Set `hints: true` to report them. Migration notices such as `thematic-break-spelling` are also omitted by default; set `upgrade: true` to include them.
+
+The `rules` map turns a rule `on` or `off`. `enabledRules` is a shorthand list of rules to turn on; it wins over an `off` for the same rule in `rules`.
 
 ```ts
-carve({ lint: { hints: true, upgrade: true, enabledRules: ['non-descriptive-link-text'] } })
+carve({
+  lint: {
+    hints: true,
+    rules: { 'non-descriptive-link-text': 'on', 'broken-fragment-link': 'off' },
+    enabledRules: ['heading-marker-mixed'],
+  },
+})
+```
+
+Since Carve 0.2.3, eight style rules are off unless you turn them on: `block-opener-overindented`, `fence-closer-indented`, `figure-group-single-panel`, `heading-marker-mixed`, `list-item-block-overindented`, `plus-attach`, `slash-emphasis-across-lines` and `table-column-arity`. Some of them report at hint severity, so set `hints: true` as well to see those:
+
+```ts
+carve({ lint: { hints: true, rules: { 'heading-marker-mixed': 'on', 'table-column-arity': 'on' } } })
+```
+
+`platforms` adds the checks for a publishing platform. `['github']` reports text that GitHub would turn into a mention (`@name`) or an issue link (`#12`); the rules are `platform-mention-token` and `platform-issue-reference`, and the `rules` map can turn either one off.
+
+```ts
+carve({ lint: { platforms: ['github'], rules: { 'platform-mention-token': 'off' } } })
 ```
 
 A `%% carve-lint-disable-next-line <rule>` comment in the document silences a finding.
