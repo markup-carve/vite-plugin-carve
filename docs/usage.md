@@ -41,7 +41,11 @@ Carve parse diagnostics and render losses, such as a blanked `javascript:` link,
 carve({ lint: true })
 ```
 
-Advisory `Hint` findings are omitted by default. Set `hints: true` to report them. Migration notices such as `thematic-break-spelling` are also omitted by default; set `upgrade: true` to include them.
+Advisory `Hint` findings are omitted by default. Set `hints: true` to report them. Migration notices are also omitted by default; set `upgrade: true` to report them. Some of them, such as `thematic-break-spelling`, are hints and need both options:
+
+```ts
+carve({ lint: { hints: true, upgrade: true } })
+```
 
 The `rules` map turns a rule `on` or `off`. `enabledRules` is a shorthand list of rules to turn on; it wins over an `off` for the same rule in `rules`.
 

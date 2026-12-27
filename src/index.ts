@@ -29,7 +29,7 @@ export interface CarvePluginOptions {
 export interface CarveLintOptions {
   /** Also report advisory hint findings. */
   hints?: boolean
-  /** Include Carve 0.1 migration notices when linting Carve 0.2 documents. */
+  /** Include Carve 0.1 migration notices when linting Carve 0.2 documents. Some are hints, which `hints` reports. */
   upgrade?: boolean
   /** Turn rules `on` or `off`, such as the style rules Carve 0.2.3 leaves off. */
   rules?: LintOptions['rules']
