@@ -29,7 +29,7 @@ export interface CarvePluginOptions {
 export interface CarveLintOptions {
   /** Also report advisory hint findings. */
   hints?: boolean
-  /** Include Carve 0.1 migration notices when linting Carve 0.2 documents. */
+  /** Include Carve 0.1 migration notices when linting Carve 0.2 documents. Some are hints, which `hints` reports. */
   upgrade?: boolean
   /** Turn rules `on` or `off`, such as the style rules Carve 0.2.3 leaves off. */
   rules?: LintOptions['rules']
@@ -41,25 +41,47 @@ export interface CarveLintOptions {
 
 const DEFAULT_INCLUDE = /\.crv$/
 
-function location(source: string | Uint8Array, offset: number): string {
-  const bytes = typeof source === 'string' ? Buffer.from(source) : source
-  const end = Math.min(Math.max(offset, 0), bytes.length)
-  let start = 0
-  let line = 1
-  for (let at = 0; at < end; at++) {
-    if (bytes[at] === 10) {
-      line++
-      start = at + 1
+type Locate = (offset: number) => string
+
+/** Finds the line and column of byte offsets in `source`, which is indexed once, at the first lookup. */
+function locator(source: string | Uint8Array): Locate {
+  let bytes: Uint8Array | undefined
+  const starts = [0]
+  const decoder = new TextDecoder('utf-8', { ignoreBOM: true })
+  let line = 0
+  let at = 0
+  let column = 1
+  return (offset) => {
+    if (!bytes) {
+      bytes = typeof source === 'string' ? Buffer.from(source) : source
+      for (let newline = bytes.indexOf(10); newline !== -1; newline = bytes.indexOf(10, newline + 1)) starts.push(newline + 1)
     }
+    const end = Math.min(Math.max(offset, 0), bytes.length)
+    // Counting on from the last lookup keeps many findings on one long line linear.
+    if (end < at || end >= (starts[line + 1] ?? Infinity)) {
+      let low = 0
+      let high = starts.length
+      while (high - low > 1) {
+        const middle = (low + high) >> 1
+        if ((starts[middle] ?? 0) <= end) low = middle
+        else high = middle
+      }
+      line = low
+      at = starts[line] ?? 0
+      column = 1
+    }
+    const text = decoder.decode(bytes.subarray(at, end))
+    // Only a byte-order mark at the start of the document takes no column.
+    column += Array.from(at === 0 && text.startsWith('\uFEFF') ? text.slice(1) : text).length
+    at = end
+    return `line ${line + 1}, column ${column}`
   }
-  const column = Array.from(new TextDecoder().decode(bytes.subarray(start, end))).length + 1
-  return `line ${line}, column ${column}`
 }
 
-function warning(entry: Diagnostic, documentPath: string, root: string | undefined, sources: Map<string, string | Uint8Array>): string {
+function warning(entry: Diagnostic, documentPath: string, root: string | undefined, sources: Map<string, Locate>): string {
   const file = entry.file && root ? `${resolvePath(root, entry.file)}, ` : ''
-  const source = entry.file ? sources.get(entry.file) : sources.get(documentPath)
-  const at = entry.range && source !== undefined ? ` (${file}${location(source, entry.range.startOffset)})` : ''
+  const locate = sources.get(entry.file ? entry.file : documentPath)
+  const at = entry.range && locate ? ` (${file}${locate(entry.range.startOffset)})` : ''
   return `${entry.message} [${entry.code}]${at}`
 }
 
@@ -81,7 +103,7 @@ export default function carvePlugin(options: CarvePluginOptions = {}): Plugin {
       const [filename] = id.split('?', 1)
       if (!filename || !include.test(filename)) return null
       const documentPath = resolvePath(filename)
-      const sources = new Map<string, string | Uint8Array>([[documentPath, source]])
+      const sources = new Map<string, Locate>([[documentPath, locator(source)]])
       let includes: IncludeConfig | undefined
       let canonicalRoot: string | undefined
       if (options.includes ?? true) {
@@ -100,7 +122,7 @@ export default function carvePlugin(options: CarvePluginOptions = {}): Plugin {
             answers.set(key, answer)
           }
           if ('text' in answer) {
-            sources.set(answer.id, answer.text)
+            sources.set(answer.id, locator(answer.text))
             const file = resolvePath(absoluteRoot, answer.id)
             if (!watched.has(file)) {
               watched.add(file)
@@ -125,8 +147,9 @@ export default function carvePlugin(options: CarvePluginOptions = {}): Plugin {
       for (const entry of rendered.diagnostics) {
         report(entry)
       }
-      if (rendered.suppressedDiagnostics) {
-        this.warn(`${rendered.suppressedDiagnostics} include diagnostics were not reported`)
+      const suppressed = rendered.suppressedDiagnostics
+      if (suppressed) {
+        this.warn(suppressed === 1 ? '1 diagnostic was not reported' : `${suppressed} diagnostics were not reported`)
       }
       if (options.lint) {
         const selected = options.lint === true ? {} : options.lint
@@ -135,6 +158,7 @@ export default function carvePlugin(options: CarvePluginOptions = {}): Plugin {
         const lintOptions: LintOptions = {
           includes,
           extensions: renderOptions.extensions,
+          headingIds: renderOptions.headingIds,
           rules: rules as LintOptions['rules'],
           platforms: selected.platforms,
           upgrade: selected.upgrade,
