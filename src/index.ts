@@ -123,6 +123,9 @@ export default function carvePlugin(options: CarvePluginOptions = {}): Plugin {
       const [filename] = id.split('?', 1)
       // search() ignores the lastIndex that makes test() skip files under a global expression.
       if (!filename || filename.search(include) === -1 || ASSET_QUERY.test(id)) return null
+      for (const [file, importers] of missingIncludes) {
+        if (importers.delete(id) && importers.size === 0) missingIncludes.delete(file)
+      }
       const documentPath = resolvePath(filename)
       const sources = new Map<string, Locate>([[documentPath, locator(source)]])
       let includes: IncludeConfig | undefined

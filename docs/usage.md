@@ -31,7 +31,7 @@ A CSV or TSV file included as a table can select records with `@rows` and column
 {{ data.csv @code:csv @rows:3-4 @cols:"Seats,Plan" }}
 ```
 
-Missing or unpaired regions produce Vite warnings. Included files are watched for changes, and a missing include is rendered once its file is created.
+Missing or unpaired regions produce Vite warnings. Included files are watched for changes, and a missing include is rendered once its file is created. If its folder is missing too, a watching build and an include outside the Vite root only notice the file after the document is edited or the command is restarted.
 
 ## Diagnostics and lint
 

@@ -63,3 +63,20 @@ for (const [place, name, options] of [
     assert.equal(html, '<p>Included text.</p>')
   })
 }
+
+test('forgets a missing include that the document no longer names', async (t) => {
+  const { scratch, server, load } = await serve(t, { 'app/index.crv': '{{ old.crv }}\n' })
+  assert.match(await load('/index.crv'), /old\.crv/)
+  const reloaded: (string | null)[] = []
+  server.reloadModule = async (module) => void reloaded.push(module.file)
+
+  const index = join(scratch, 'app/index.crv')
+  writeFileSync(index, '{{ new.crv }}\n')
+  server.moduleGraph.onFileChange(index)
+  assert.match(await load('/index.crv'), /new\.crv/)
+
+  await server.pluginContainer.watchChange(join(scratch, 'app/old.crv'), { event: 'create' })
+  assert.deepEqual(reloaded, [])
+  await server.pluginContainer.watchChange(join(scratch, 'app/new.crv'), { event: 'create' })
+  assert.deepEqual(reloaded, [index])
+})
