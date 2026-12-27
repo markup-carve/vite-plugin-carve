@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test } from 'node:test'
+import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 // A `github:` or `git+` specifier installs fine here and breaks a consumer:
@@ -22,6 +22,7 @@ type Manifest = {
 
 const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as Manifest
 const scratch = mkdtempSync(join(tmpdir(), 'vite-plugin-carve-guard-'))
+after(() => rmSync(scratch, { recursive: true, force: true }))
 
 function runGuard(path: string): { status: number | null; out: string } {
   const run = spawnSync(process.execPath, [guard, path], { encoding: 'utf8' })

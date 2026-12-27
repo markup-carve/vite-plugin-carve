@@ -31,6 +31,16 @@ Import a `.crv` file to get its rendered HTML. The module also exports `html` an
 import html, { source } from './intro.crv'
 ```
 
+TypeScript needs a declaration for these imports. Add it to a `.d.ts` file of your project, such as `src/carve.d.ts`:
+
+```ts
+declare module '*.crv' {
+  export const source: string
+  export const html: string
+  export default html
+}
+```
+
 ## Documentation
 
 - [Carve documentation](https://markup-carve.github.io/carve/)
