@@ -56,6 +56,27 @@ test('ignores non-carve modules', async () => {
   assert.equal(result, null)
 })
 
+test('renders every matching file under a global or sticky include expression', async () => {
+  for (const include of [/\.crv$/g, /\/tmp\/[a-z]\.crv$/y]) {
+    const plugin = carvePlugin({ include, includes: false })
+    for (const name of ['a', 'b', 'c']) assert.ok(await transform(plugin, '# Hi', `/tmp/${name}.crv`), `${include} skipped ${name}.crv`)
+  }
+})
+
+test('a build watches a missing include', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'vite-carve-missing-'))
+  try {
+    const watched: string[] = []
+    const hook = carvePlugin({ includeRoot: root }).transform
+    assert.ok(hook)
+    const fn = typeof hook === 'function' ? hook : hook.handler
+    await fn.call({ addWatchFile: (file: string) => watched.push(file), warn() {} } as never, '{{ chapter.crv }}', join(root, 'index.crv'))
+    assert.deepEqual(watched, [join(root, 'chapter.crv')])
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test('expands contained includes and watches their files', async () => {
   const root = mkdtempSync(join(tmpdir(), 'vite-carve-includes-'))
   try {

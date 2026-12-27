@@ -12,7 +12,7 @@ import {
   type RenderOptions,
 } from '@markup-carve/carve'
 import { fileSystemResolver } from '@markup-carve/carve/node'
-import type { Plugin } from 'vite'
+import type { Plugin, ViteDevServer } from 'vite'
 
 export interface CarvePluginOptions {
   include?: RegExp
@@ -40,6 +40,8 @@ export interface CarveLintOptions {
 }
 
 const DEFAULT_INCLUDE = /\.crv$/
+// The flags Vite's asset plugin tests; its load hook has already answered these requests with JavaScript.
+const ASSET_QUERY = /[?&](?:raw|url)(?:&|$)/
 
 type Locate = (offset: number) => string
 
@@ -92,6 +94,9 @@ function diagnosticKey(entry: Diagnostic): string {
 export default function carvePlugin(options: CarvePluginOptions = {}): Plugin {
   const include = options.include ?? DEFAULT_INCLUDE
   let projectRoot: string | undefined
+  let server: ViteDevServer | undefined
+  // Vite caches the client and SSR results of a module apart, so each transform registers its own missing files.
+  const missingIncludes = { client: new Map<string, Set<string>>(), ssr: new Map<string, Set<string>>() }
 
   return {
     name: 'vite-plugin-carve',
@@ -99,9 +104,41 @@ export default function carvePlugin(options: CarvePluginOptions = {}): Plugin {
     configResolved(config) {
       projectRoot = config.root
     },
-    transform(source, id) {
+    configureServer(devServer) {
+      server = devServer
+    },
+    async watchChange(id, { event }) {
+      const file = resolvePath(id)
+      if (event === 'update') {
+        // Vite drops both results of an edited document next, so neither waits for a file any more.
+        for (const missing of [missingIncludes.client, missingIncludes.ssr]) {
+          for (const [target, importers] of missing) {
+            for (const importer of importers) {
+              if (resolvePath(importer.split('?', 1)[0] ?? '') === file) importers.delete(importer)
+            }
+            if (importers.size === 0) missing.delete(target)
+          }
+        }
+      }
+      if (event !== 'create' || !server) return
+      const importers = new Set([...(missingIncludes.client.get(file) ?? []), ...(missingIncludes.ssr.get(file) ?? [])])
+      missingIncludes.client.delete(file)
+      missingIncludes.ssr.delete(file)
+      for (const importer of importers) {
+        const module = server.moduleGraph.getModuleById(importer)
+        if (!module) continue
+        server.moduleGraph.invalidateModule(module)
+        await server.reloadModule(module)
+      }
+    },
+    transform(source, id, transformOptions) {
       const [filename] = id.split('?', 1)
-      if (!filename || !include.test(filename)) return null
+      // search() ignores the lastIndex that makes test() skip files under a global expression.
+      if (!filename || filename.search(include) === -1 || ASSET_QUERY.test(id)) return null
+      const missing = missingIncludes[transformOptions?.ssr ? 'ssr' : 'client']
+      for (const [file, importers] of missing) {
+        if (importers.delete(id) && importers.size === 0) missing.delete(file)
+      }
       const documentPath = resolvePath(filename)
       const sources = new Map<string, Locate>([[documentPath, locator(source)]])
       let includes: IncludeConfig | undefined
@@ -126,6 +163,16 @@ export default function carvePlugin(options: CarvePluginOptions = {}): Plugin {
             const file = resolvePath(absoluteRoot, answer.id)
             if (!watched.has(file)) {
               watched.add(file)
+              this.addWatchFile(file)
+            }
+          } else if (answer.error === 'not-found') {
+            const file = resolvePath(absoluteRoot, request.from === undefined ? '' : dirname(request.from), request.path)
+            if (server) {
+              // Import analysis of the dev server fails on a watch file that does not exist, so watchChange looks these up.
+              missing.set(file, (missing.get(file) ?? new Set()).add(id))
+              const fromRoot = relative(server.config.root, file)
+              if (fromRoot.startsWith('..') || isAbsolute(fromRoot)) server.watcher.add(file)
+            } else {
               this.addWatchFile(file)
             }
           }

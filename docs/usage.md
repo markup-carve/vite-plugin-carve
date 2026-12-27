@@ -1,6 +1,6 @@
 # Usage and options
 
-The plugin imports `.crv` documents as JavaScript modules. The default export and named `html` export contain rendered HTML. The named `source` export contains the original document text.
+The plugin imports `.crv` documents as JavaScript modules. The default export and named `html` export contain rendered HTML. The named `source` export contains the original document text. Vite's own `?raw` and `?url` imports work as for any other file: they return the document text and the file's URL.
 
 ## Includes
 
@@ -31,7 +31,7 @@ A CSV or TSV file included as a table can select records with `@rows` and column
 {{ data.csv @code:csv @rows:3-4 @cols:"Seats,Plan" }}
 ```
 
-Missing or unpaired regions produce Vite warnings. Included files are watched for changes.
+Missing or unpaired regions produce Vite warnings. Included files are watched for changes, and a missing include is rendered once its file is created. If its folder is missing too, a watching build and an include outside the Vite root only notice the file after the document is edited or the command is restarted.
 
 ## Diagnostics and lint
 
