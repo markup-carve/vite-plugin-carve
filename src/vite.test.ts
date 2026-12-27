@@ -67,11 +67,15 @@ for (const [place, name, options] of [
 test('forgets a missing include that the document no longer names', async (t) => {
   const { scratch, server, load } = await serve(t, { 'app/index.crv': '{{ old.crv }}\n' })
   assert.match(await load('/index.crv'), /old\.crv/)
+  await server.transformRequest('/index.crv')
+  // The test sends the events itself.
+  await server.watcher.close()
   const reloaded: (string | null)[] = []
   server.reloadModule = async (module) => void reloaded.push(module.file)
 
   const index = normalizePath(join(scratch, 'app/index.crv'))
   writeFileSync(index, '{{ new.crv }}\n')
+  await server.pluginContainer.watchChange(index, { event: 'update' })
   server.moduleGraph.onFileChange(index)
   assert.match(await load('/index.crv'), /new\.crv/)
 

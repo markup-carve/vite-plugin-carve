@@ -108,8 +108,19 @@ export default function carvePlugin(options: CarvePluginOptions = {}): Plugin {
       server = devServer
     },
     async watchChange(id, { event }) {
-      if (event !== 'create' || !server) return
       const file = resolvePath(id)
+      if (event === 'update') {
+        // Vite drops both results of an edited document next, so neither waits for a file any more.
+        for (const missing of [missingIncludes.client, missingIncludes.ssr]) {
+          for (const [target, importers] of missing) {
+            for (const importer of importers) {
+              if (resolvePath(importer.split('?', 1)[0] ?? '') === file) importers.delete(importer)
+            }
+            if (importers.size === 0) missing.delete(target)
+          }
+        }
+      }
+      if (event !== 'create' || !server) return
       const importers = new Set([...(missingIncludes.client.get(file) ?? []), ...(missingIncludes.ssr.get(file) ?? [])])
       missingIncludes.client.delete(file)
       missingIncludes.ssr.delete(file)
