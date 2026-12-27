@@ -8,7 +8,7 @@ import ts from 'typescript'
 const root = fileURLToPath(new URL('..', import.meta.url))
 
 test('the TypeScript examples of the README type-check together', () => {
-  const readme = readFileSync(join(root, 'README.md'), 'utf8')
+  const readme = readFileSync(join(root, 'README.md'), 'utf8').replaceAll('\r\n', '\n')
   const files = new Map(
     [...readme.matchAll(/^```ts\n(.*?)^```$/gms)].map(([, code = ''], at) => [
       join(root, `readme-${at}${code.startsWith('declare ') ? '.d.ts' : '.ts'}`).replaceAll('\\', '/'),
@@ -22,7 +22,6 @@ test('the TypeScript examples of the README type-check together', () => {
     target: ts.ScriptTarget.ES2022,
     strict: true,
     noEmit: true,
-    skipLibCheck: true,
     types: ['vite/client'],
   }
   const host = ts.createCompilerHost(options)
@@ -34,6 +33,11 @@ test('the TypeScript examples of the README type-check together', () => {
     const code = files.get(name)
     return code === undefined ? getSourceFile(name, version, ...rest) : ts.createSourceFile(name, code, version)
   }
-  const diagnostics = ts.getPreEmitDiagnostics(ts.createProgram([...files.keys()], options, host))
+  const program = ts.createProgram([...files.keys()], options, host)
+  const diagnostics = [
+    ...program.getOptionsDiagnostics(),
+    ...program.getGlobalDiagnostics(),
+    ...[...files.keys()].flatMap((name) => ts.getPreEmitDiagnostics(program, program.getSourceFile(name))),
+  ]
   assert.deepEqual(diagnostics.map((entry) => ts.flattenDiagnosticMessageText(entry.messageText, '\n')), [])
 })
