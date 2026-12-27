@@ -147,8 +147,9 @@ export default function carvePlugin(options: CarvePluginOptions = {}): Plugin {
       for (const entry of rendered.diagnostics) {
         report(entry)
       }
-      if (rendered.suppressedDiagnostics) {
-        this.warn(`${rendered.suppressedDiagnostics} include diagnostics were not reported`)
+      const suppressed = rendered.suppressedDiagnostics
+      if (suppressed) {
+        this.warn(suppressed === 1 ? '1 diagnostic was not reported' : `${suppressed} diagnostics were not reported`)
       }
       if (options.lint) {
         const selected = options.lint === true ? {} : options.lint

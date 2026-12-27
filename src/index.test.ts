@@ -177,6 +177,13 @@ test('locates any number of findings from one encoding of the source', async (t)
   }
 })
 
+test('C2-H-205 counts suppressed render losses without calling them include diagnostics', async () => {
+  const last = async (source: string) =>
+    (await warningsFor({ includes: false, render: { maxLosses: 1 } }, source, '/tmp/example.crv')).at(-1)
+  assert.equal(await last('[x](javascript:x) [y](javascript:y) [z](javascript:z)'), '2 diagnostics were not reported')
+  assert.equal(await last('[x](javascript:x) [y](javascript:y)'), '1 diagnostic was not reported')
+})
+
 test('a carve-lint-disable-next-line comment silences the finding on the next line', async () => {
   const source = '%% carve-lint-disable-next-line broken-fragment-link\nSee [x](#nope).\n'
   assert.deepEqual(await warningsFor({ lint: true, includes: false }, source, '/tmp/example.crv'), [])
