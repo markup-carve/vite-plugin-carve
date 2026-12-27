@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
-import { createServer } from 'vite'
+import { createServer, normalizePath } from 'vite'
 import carvePlugin, { type CarvePluginOptions } from './index.js'
 
 /** A dev server on `app/` of a scratch directory that holds `files`. */
@@ -70,7 +70,7 @@ test('forgets a missing include that the document no longer names', async (t) =>
   const reloaded: (string | null)[] = []
   server.reloadModule = async (module) => void reloaded.push(module.file)
 
-  const index = join(scratch, 'app/index.crv')
+  const index = normalizePath(join(scratch, 'app/index.crv'))
   writeFileSync(index, '{{ new.crv }}\n')
   server.moduleGraph.onFileChange(index)
   assert.match(await load('/index.crv'), /new\.crv/)
@@ -79,4 +79,17 @@ test('forgets a missing include that the document no longer names', async (t) =>
   assert.deepEqual(reloaded, [])
   await server.pluginContainer.watchChange(join(scratch, 'app/new.crv'), { event: 'create' })
   assert.deepEqual(reloaded, [index])
+})
+
+test('refreshes the client result when only the SSR result has the created include', async (t) => {
+  const { scratch, server, load } = await serve(t, { 'app/index.crv': '{{ new.crv }}\n' })
+  const client = async () => (await server.transformRequest('/index.crv'))?.code ?? ''
+  assert.match(await client(), /new\.crv/)
+  // Without the watcher, the create event comes only after the SSR transform.
+  await server.watcher.close()
+  const file = join(scratch, 'app/new.crv')
+  writeFileSync(file, 'Included text.')
+  assert.equal(await load('/index.crv'), '<p>Included text.</p>')
+  await server.pluginContainer.watchChange(file, { event: 'create' })
+  assert.match(await client(), /Included text/)
 })

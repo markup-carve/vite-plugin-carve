@@ -95,7 +95,8 @@ export default function carvePlugin(options: CarvePluginOptions = {}): Plugin {
   const include = options.include ?? DEFAULT_INCLUDE
   let projectRoot: string | undefined
   let server: ViteDevServer | undefined
-  const missingIncludes = new Map<string, Set<string>>()
+  // Vite caches the client and SSR results of a module apart, so each transform registers its own missing files.
+  const missingIncludes = { client: new Map<string, Set<string>>(), ssr: new Map<string, Set<string>>() }
 
   return {
     name: 'vite-plugin-carve',
@@ -109,9 +110,9 @@ export default function carvePlugin(options: CarvePluginOptions = {}): Plugin {
     async watchChange(id, { event }) {
       if (event !== 'create' || !server) return
       const file = resolvePath(id)
-      const importers = missingIncludes.get(file)
-      if (!importers) return
-      missingIncludes.delete(file)
+      const importers = new Set([...(missingIncludes.client.get(file) ?? []), ...(missingIncludes.ssr.get(file) ?? [])])
+      missingIncludes.client.delete(file)
+      missingIncludes.ssr.delete(file)
       for (const importer of importers) {
         const module = server.moduleGraph.getModuleById(importer)
         if (!module) continue
@@ -119,12 +120,13 @@ export default function carvePlugin(options: CarvePluginOptions = {}): Plugin {
         await server.reloadModule(module)
       }
     },
-    transform(source, id) {
+    transform(source, id, transformOptions) {
       const [filename] = id.split('?', 1)
       // search() ignores the lastIndex that makes test() skip files under a global expression.
       if (!filename || filename.search(include) === -1 || ASSET_QUERY.test(id)) return null
-      for (const [file, importers] of missingIncludes) {
-        if (importers.delete(id) && importers.size === 0) missingIncludes.delete(file)
+      const missing = missingIncludes[transformOptions?.ssr ? 'ssr' : 'client']
+      for (const [file, importers] of missing) {
+        if (importers.delete(id) && importers.size === 0) missing.delete(file)
       }
       const documentPath = resolvePath(filename)
       const sources = new Map<string, Locate>([[documentPath, locator(source)]])
@@ -156,7 +158,7 @@ export default function carvePlugin(options: CarvePluginOptions = {}): Plugin {
             const file = resolvePath(absoluteRoot, request.from === undefined ? '' : dirname(request.from), request.path)
             if (server) {
               // Import analysis of the dev server fails on a watch file that does not exist, so watchChange looks these up.
-              missingIncludes.set(file, (missingIncludes.get(file) ?? new Set()).add(id))
+              missing.set(file, (missing.get(file) ?? new Set()).add(id))
               const fromRoot = relative(server.config.root, file)
               if (fromRoot.startsWith('..') || isAbsolute(fromRoot)) server.watcher.add(file)
             } else {
