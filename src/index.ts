@@ -135,6 +135,7 @@ export default function carvePlugin(options: CarvePluginOptions = {}): Plugin {
         const lintOptions: LintOptions = {
           includes,
           extensions: renderOptions.extensions,
+          headingIds: renderOptions.headingIds,
           rules: rules as LintOptions['rules'],
           platforms: selected.platforms,
           upgrade: selected.upgrade,

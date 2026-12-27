@@ -150,6 +150,13 @@ test('reports lint findings as warnings when lint is enabled', async () => {
   assert.match(warnings[0] ?? '', /\[broken-fragment-link\] \(line 1, column 5\)$/)
 })
 
+test('C2-T-042 lints fragment links against the rendered heading ids', async () => {
+  const source = '# Hello\n\n[ok](#hello) [bad](#Hello)\n'
+  const warnings = await warningsFor({ lint: true, includes: false, render: { headingIds: 'lower' } }, source, '/tmp/example.crv')
+  assert.equal(warnings.length, 1)
+  assert.match(warnings[0] ?? '', /\[broken-fragment-link\] \(line 3, column 14\)$/)
+})
+
 test('a carve-lint-disable-next-line comment silences the finding on the next line', async () => {
   const source = '%% carve-lint-disable-next-line broken-fragment-link\nSee [x](#nope).\n'
   assert.deepEqual(await warningsFor({ lint: true, includes: false }, source, '/tmp/example.crv'), [])
