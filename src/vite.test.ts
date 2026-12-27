@@ -31,3 +31,35 @@ test('leaves the raw and url imports of a document to Vite', async (t) => {
   assert.match(await load('/chapter.crv'), /<h1>Chapter<\/h1>/)
   assert.match(await load('/chapter.crv?rawish'), /<h1>Chapter<\/h1>/)
 })
+
+for (const [place, name, options] of [
+  ['inside', 'app/parts/chapter.crv', undefined],
+  ['outside', 'shared/chapter.crv', (scratch: string) => ({ includeRoot: scratch })],
+] as const) {
+  test(`renders a missing include once its file is created ${place} the Vite root`, async (t) => {
+    const { scratch, server, load } = await serve(
+      t,
+      { 'app/index.crv': '{{ nested.crv }}\n', 'app/nested.crv': `{{ ${name.startsWith('app/') ? name.slice(4) : `../${name}`} }}\n` },
+      options,
+    )
+    const file = join(scratch, name)
+    mkdirSync(join(file, '..'))
+    const watched: string[] = []
+    const add = server.watcher.add.bind(server.watcher)
+    server.watcher.add = (paths) => {
+      watched.push(...[paths].flat())
+      return add(paths)
+    }
+    assert.match(await load('/index.crv'), /chapter\.crv/)
+    assert.equal(watched.includes(file), place === 'outside')
+
+    writeFileSync(file, 'Included text.')
+    server.watcher.emit('add', file)
+    let html = ''
+    for (let tries = 0; tries < 50 && !html.includes('Included'); tries++) {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      html = await load('/index.crv')
+    }
+    assert.equal(html, '<p>Included text.</p>')
+  })
+}

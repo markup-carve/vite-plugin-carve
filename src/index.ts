@@ -12,7 +12,7 @@ import {
   type RenderOptions,
 } from '@markup-carve/carve'
 import { fileSystemResolver } from '@markup-carve/carve/node'
-import type { Plugin } from 'vite'
+import type { Plugin, ViteDevServer } from 'vite'
 
 export interface CarvePluginOptions {
   include?: RegExp
@@ -94,12 +94,30 @@ function diagnosticKey(entry: Diagnostic): string {
 export default function carvePlugin(options: CarvePluginOptions = {}): Plugin {
   const include = options.include ?? DEFAULT_INCLUDE
   let projectRoot: string | undefined
+  let server: ViteDevServer | undefined
+  const missingIncludes = new Map<string, Set<string>>()
 
   return {
     name: 'vite-plugin-carve',
     enforce: 'pre',
     configResolved(config) {
       projectRoot = config.root
+    },
+    configureServer(devServer) {
+      server = devServer
+    },
+    async watchChange(id, { event }) {
+      if (event !== 'create' || !server) return
+      const file = resolvePath(id)
+      const importers = missingIncludes.get(file)
+      if (!importers) return
+      missingIncludes.delete(file)
+      for (const importer of importers) {
+        const module = server.moduleGraph.getModuleById(importer)
+        if (!module) continue
+        server.moduleGraph.invalidateModule(module)
+        await server.reloadModule(module)
+      }
     },
     transform(source, id) {
       const [filename] = id.split('?', 1)
@@ -129,6 +147,16 @@ export default function carvePlugin(options: CarvePluginOptions = {}): Plugin {
             const file = resolvePath(absoluteRoot, answer.id)
             if (!watched.has(file)) {
               watched.add(file)
+              this.addWatchFile(file)
+            }
+          } else if (answer.error === 'not-found') {
+            const file = resolvePath(absoluteRoot, request.from === undefined ? '' : dirname(request.from), request.path)
+            if (server) {
+              // Import analysis of the dev server fails on a watch file that does not exist, so watchChange looks these up.
+              missingIncludes.set(file, (missingIncludes.get(file) ?? new Set()).add(id))
+              const fromRoot = relative(server.config.root, file)
+              if (fromRoot.startsWith('..') || isAbsolute(fromRoot)) server.watcher.add(file)
+            } else {
               this.addWatchFile(file)
             }
           }
