@@ -103,7 +103,8 @@ export default function carvePlugin(options: CarvePluginOptions = {}): Plugin {
     },
     transform(source, id) {
       const [filename] = id.split('?', 1)
-      if (!filename || !include.test(filename) || ASSET_QUERY.test(id)) return null
+      // search() ignores the lastIndex that makes test() skip files under a global expression.
+      if (!filename || filename.search(include) === -1 || ASSET_QUERY.test(id)) return null
       const documentPath = resolvePath(filename)
       const sources = new Map<string, Locate>([[documentPath, locator(source)]])
       let includes: IncludeConfig | undefined

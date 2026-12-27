@@ -56,6 +56,13 @@ test('ignores non-carve modules', async () => {
   assert.equal(result, null)
 })
 
+test('renders every matching file under a global or sticky include expression', async () => {
+  for (const include of [/\.crv$/g, /\/tmp\/[a-z]\.crv$/y]) {
+    const plugin = carvePlugin({ include, includes: false })
+    for (const name of ['a', 'b', 'c']) assert.ok(await transform(plugin, '# Hi', `/tmp/${name}.crv`), `${include} skipped ${name}.crv`)
+  }
+})
+
 test('expands contained includes and watches their files', async () => {
   const root = mkdtempSync(join(tmpdir(), 'vite-carve-includes-'))
   try {
