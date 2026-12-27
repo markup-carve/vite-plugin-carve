@@ -40,6 +40,8 @@ export interface CarveLintOptions {
 }
 
 const DEFAULT_INCLUDE = /\.crv$/
+// The flags Vite's asset plugin tests; its load hook has already answered these requests with JavaScript.
+const ASSET_QUERY = /[?&](?:raw|url)(?:&|$)/
 
 type Locate = (offset: number) => string
 
@@ -101,7 +103,7 @@ export default function carvePlugin(options: CarvePluginOptions = {}): Plugin {
     },
     transform(source, id) {
       const [filename] = id.split('?', 1)
-      if (!filename || !include.test(filename)) return null
+      if (!filename || !include.test(filename) || ASSET_QUERY.test(id)) return null
       const documentPath = resolvePath(filename)
       const sources = new Map<string, Locate>([[documentPath, locator(source)]])
       let includes: IncludeConfig | undefined

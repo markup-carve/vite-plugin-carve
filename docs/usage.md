@@ -1,6 +1,6 @@
 # Usage and options
 
-The plugin imports `.crv` documents as JavaScript modules. The default export and named `html` export contain rendered HTML. The named `source` export contains the original document text.
+The plugin imports `.crv` documents as JavaScript modules. The default export and named `html` export contain rendered HTML. The named `source` export contains the original document text. Vite's own `?raw` and `?url` imports work as for any other file: they return the document text and the file's URL.
 
 ## Includes
 
