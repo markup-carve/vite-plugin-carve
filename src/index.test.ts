@@ -157,6 +157,26 @@ test('C2-T-042 lints fragment links against the rendered heading ids', async () 
   assert.match(warnings[0] ?? '', /\[broken-fragment-link\] \(line 3, column 14\)$/)
 })
 
+test('C2-T-041 leaves only a byte-order mark at the start of the document out of the column', async () => {
+  const positions = async (source: string) =>
+    (await warningsFor({ lint: true, includes: false }, source, '/tmp/example.crv')).map((warning) => /\((.*)\)$/.exec(warning)?.[1])
+  assert.deepEqual(await positions('# A\r\n\r\n\uFEFF🙂 é [link](#bad)'), ['line 3, column 6'])
+  assert.deepEqual(await positions('\uFEFFé [a](#bad) 🙂 [b](#worse)\n\n[c](#bad)'), ['line 1, column 3', 'line 1, column 15', 'line 3, column 1'])
+})
+
+test('locates any number of findings from one encoding of the source', async (t) => {
+  for (const separator of ['\n\n', ' ']) {
+    const source = `See [é](#bad).${separator}`.repeat(200)
+    const encode = t.mock.method(Buffer, 'from')
+    const warnings = await warningsFor({ lint: true, includes: false }, source, '/tmp/example.crv')
+    const encoded = encode.mock.calls.filter((call) => (call.arguments as unknown[])[0] === source).length
+    encode.mock.restore()
+    assert.equal(warnings.length, 200)
+    assert.match(warnings[199] ?? '', separator === ' ' ? /\(line 1, column 2990\)$/ : /\(line 399, column 5\)$/)
+    assert.equal(encoded, 1)
+  }
+})
+
 test('a carve-lint-disable-next-line comment silences the finding on the next line', async () => {
   const source = '%% carve-lint-disable-next-line broken-fragment-link\nSee [x](#nope).\n'
   assert.deepEqual(await warningsFor({ lint: true, includes: false }, source, '/tmp/example.crv'), [])
