@@ -8,7 +8,14 @@ entry of their own.
 
 ## Unreleased
 
-## 0.2.2 - 2026-12-30
+## 0.2.2 - 2026-12-31
+
+### Breaking
+
+- Node.js 20.19 or later is required, as in the Carve 0.2.4 engine. Update
+  Node.js first (#68).
+- Engine: one document expands at most 1,000 includes. The rest stay unexpanded
+  and produce warnings. Split documents that need more (#68).
 
 ### Fixes
 
@@ -33,6 +40,10 @@ entry of their own.
 - Vite 7 and 8 are supported, next to 5 and 6. With Vite 8, a watching build does
   not notice when a missing include is created: edit the document or restart the
   build (#71).
+- Engine: requires Carve 0.2.4 (`@markup-carve/carve` `0.2.4`). `lint: true` now
+  reports the separator row of a pasted Markdown table
+  (`markdown-table-separator-row`), a quote in `"Note:"` closes correctly, and
+  `parse5` 8.1.1 fixes GHSA-wp8c-jm64-5g84 (#68).
 - The README shows the TypeScript declaration for `.crv` imports (#65).
 
 ## 0.2.1 - 2026-12-19

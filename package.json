@@ -8,6 +8,9 @@
     "type": "git",
     "url": "https://github.com/markup-carve/vite-plugin-carve"
   },
+  "engines": {
+    "node": ">=20.19.0"
+  },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
@@ -30,7 +33,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@markup-carve/carve": "^0.2.3"
+    "@markup-carve/carve": "0.2.4"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",

@@ -83,3 +83,36 @@ test('attributes after a fence opener reach the code block', async () => {
 
   assert.match(code, /<pre class=\\"x\\"><code class=\\"language-js\\">/)
 })
+
+test('lint reports the separator row of a pasted Markdown table unless the rule is off', async () => {
+  const source = '| A | B |\n|---|---|\n| 1 | 2 |\n'
+  for (const [lint, expected] of [
+    [true, 1],
+    [{ rules: { 'markdown-table-separator-row': 'off' } }, 0],
+  ] as const) {
+    const warnings: string[] = []
+    await transformedCode(carvePlugin({ lint, includes: false }), source, '/tmp/x.crv', { ...quiet, warn: (message: string) => warnings.push(message) })
+
+    assert.equal(warnings.length, expected)
+    if (expected) assert.match(warnings[0] ?? '', /\[markdown-table-separator-row\] \(line 2, column 1\)$/)
+  }
+})
+
+test('a document expands at most 1,000 includes and warns about the rest', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'vite-carve-cap-'))
+  try {
+    writeFileSync(join(root, 'child.crv'), 'Child.\n')
+    const warnings: string[] = []
+    const code = await transformedCode(
+      carvePlugin({ includeRoot: root }),
+      '{{ child.crv }}\n\n'.repeat(1001),
+      join(root, 'index.crv'),
+      { ...quiet, warn: (message: string) => warnings.push(message) },
+    )
+
+    assert.equal(code.match(/<p>Child\.<\/p>/g)?.length, 1000)
+    assert.equal(warnings.filter((message) => message.includes('[include-budget] (line 2001, column 1)')).length, 1)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})

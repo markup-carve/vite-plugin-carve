@@ -31,6 +31,8 @@ A CSV or TSV file included as a table can select records with `@rows` and column
 {{ data.csv @code:csv @rows:3-4 @cols:"Seats,Plan" }}
 ```
 
+One document expands at most 1,000 includes, counting those in included files. The rest stay unexpanded and produce Vite warnings (`include-budget`). The plugin has no option to change the cap, so split a document that needs more.
+
 Missing or unpaired regions produce Vite warnings. Included files are watched for changes, and a missing include is rendered once its file is created. If its folder is missing too, a watching build and an include outside the Vite root only notice the file after the document is edited or the command is restarted. With Vite 8, that goes for every missing include in a watching build, because its bundler does not watch files that do not exist yet.
 
 ## Diagnostics and lint
@@ -39,6 +41,12 @@ Carve parse diagnostics and render losses, such as a blanked `javascript:` link,
 
 ```ts
 carve({ lint: true })
+```
+
+This also reports the separator row of a pasted Markdown table (`|---|---|`), which Carve reads as an ordinary row. The message says how to write the header instead. To silence it, turn the rule off:
+
+```ts
+carve({ lint: { rules: { 'markdown-table-separator-row': 'off' } } })
 ```
 
 Advisory `Hint` findings are omitted by default. Set `hints: true` to report them. Migration notices are also omitted by default; set `upgrade: true` to report them. Some of them, such as `thematic-break-spelling`, are hints and need both options:
