@@ -8,10 +8,10 @@ This Vite plugin imports `.crv` documents as rendered HTML for projects using [C
 
 ## Install
 
-Requires Vite 5 or 6. The Carve 0.2 engine is installed as a dependency.
+Requires Vite 5, 6, 7 or 8. Node.js must be 20.19 or later; on Node.js 22, Vite 7 and 8 need 22.12 or later. The Carve 0.2 engine is installed as a dependency.
 
 ```sh
-npm install @markup-carve/vite-plugin-carve@^0.2 vite@^6
+npm install @markup-carve/vite-plugin-carve@^0.2 vite@^8
 ```
 
 ## Usage
@@ -40,6 +40,10 @@ declare module '*.crv' {
   export default html
 }
 ```
+
+## Known limitation
+
+With Vite 8, `vite build --watch` does not rebuild when a missing include is created ([#70](https://github.com/markup-carve/vite-plugin-carve/issues/70)). Edit the document or restart the build. The dev server is not affected.
 
 ## Documentation
 

@@ -8,6 +8,44 @@ entry of their own.
 
 ## Unreleased
 
+## 0.2.2 - 2026-12-31
+
+### Breaking
+
+- Node.js 20.19 or later is required, as in the Carve 0.2.4 engine. Update
+  Node.js first (#68).
+- Engine: one document expands at most 1,000 includes. The rest stay unexpanded
+  and produce warnings. Split documents that need more (#68).
+
+### Fixes
+
+- `?raw` and `?url` imports of a `.crv` file return the document text and the
+  file's URL, not the rendered module (#66).
+- A document whose include is missing renders again once the file is created, in
+  the dev server and in a watching build. Before, the document itself had to be
+  edited (#66).
+- A global or sticky `include` expression no longer skips every second matching
+  document (#66).
+- With `render.headingIds` set, lint checks fragment links against the ids of the
+  rendered page. Before, it reported links that work and accepted links that do
+  not (#64).
+- Documents with many findings build faster: warning positions no longer take
+  quadratic time. A byte-order mark after the start of the document now counts as
+  a column, as in the engine (#64).
+- The message about suppressed diagnostics no longer calls render losses include
+  diagnostics (#64).
+
+### Improvements
+
+- Vite 7 and 8 are supported, next to 5 and 6. With Vite 8, a watching build does
+  not notice when a missing include is created: edit the document or restart the
+  build (#71).
+- Engine: requires Carve 0.2.4 (`@markup-carve/carve` `0.2.4`). `lint: true` now
+  reports the separator row of a pasted Markdown table
+  (`markdown-table-separator-row`), a quote in `"Note:"` closes correctly, and
+  `parse5` 8.1.1 fixes GHSA-wp8c-jm64-5g84 (#68).
+- The README shows the TypeScript declaration for `.crv` imports (#65).
+
 ## 0.2.1 - 2026-12-19
 
 ### Improvements

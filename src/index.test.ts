@@ -3,50 +3,35 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import type { Plugin } from 'vite'
 import carvePlugin from './index.js'
-
-async function transform(plugin: Plugin, source: string, id: string) {
-  const hook = plugin.transform
-  assert.ok(hook)
-  const fn = typeof hook === 'function' ? hook : hook.handler
-  return fn.call({} as never, source, id)
-}
+import { quiet, transform, transformedCode } from './transform.test.helper.js'
 
 test('renders crv modules to html exports', async () => {
   const plugin = carvePlugin()
-  const result = await transform(plugin, '# Hello', '/tmp/example.crv')
-  assert.ok(result && typeof result !== 'string')
-  assert.ok(result.code)
-  assert.match(result.code, /<h1>Hello<\/h1>/)
-  assert.match(result.code, /export default html/)
+  const code = await transformedCode(plugin, '# Hello', '/tmp/example.crv')
+  assert.match(code, /<h1>Hello<\/h1>/)
+  assert.match(code, /export default html/)
 })
 
 test('C2-B-238 and C2-B-119 render the leaf extension line and a glued div name', async () => {
-  const result = await transform(carvePlugin(), '::youtube[dQw4w9WgXcQ]{title="T" width=640}\n\n:::note\nA note.\n:::\n', '/tmp/leaf.crv')
-  assert.ok(result && typeof result !== 'string')
-  assert.match(result.code ?? '', /<div class=\\"ext-youtube\\" title=\\"T\\" width=\\"640\\">dQw4w9WgXcQ<\/div>/)
-  assert.match(result.code ?? '', /<aside class=\\"admonition note\\"/)
+  const code = await transformedCode(carvePlugin(), '::youtube[dQw4w9WgXcQ]{title="T" width=640}\n\n:::note\nA note.\n:::\n', '/tmp/leaf.crv')
+  assert.match(code, /<div class=\\"ext-youtube\\" title=\\"T\\" width=\\"640\\">dQw4w9WgXcQ<\/div>/)
+  assert.match(code, /<aside class=\\"admonition note\\"/)
 })
 
 test('C2-H-137 routes 0.2 HTML options and keeps raw HTML off by default', async () => {
   const source = '```=html\n<b>x</b>\n```'
-  const escaped = await transform(carvePlugin(), source, '/tmp/raw.crv')
-  const enabled = await transform(carvePlugin({ render: { rawHtml: true, sections: false } }), source, '/tmp/raw.crv')
-  assert.ok(escaped && typeof escaped !== 'string')
-  assert.ok(enabled && typeof enabled !== 'string')
-  assert.match(escaped.code ?? '', /&lt;b&gt;x&lt;\/b&gt;/)
-  assert.match(enabled.code ?? '', /<b>x<\/b>/)
+  const escaped = await transformedCode(carvePlugin(), source, '/tmp/raw.crv')
+  const enabled = await transformedCode(carvePlugin({ render: { rawHtml: true, sections: false } }), source, '/tmp/raw.crv')
+  assert.match(escaped, /&lt;b&gt;x&lt;\/b&gt;/)
+  assert.match(enabled, /<b>x<\/b>/)
 })
 
 test('C2-N-003 reports an unresolved directive when includes are disabled', async () => {
   const warnings: string[] = []
-  const hook = carvePlugin({ includes: false }).transform
-  assert.ok(hook)
-  const fn = typeof hook === 'function' ? hook : hook.handler
-  const result = await fn.call({ warn: (message: string) => warnings.push(message) } as never, '{{ child.crv }}', '/tmp/entry.crv')
-  assert.ok(result && typeof result !== 'string')
-  assert.match(result.code ?? '', /child\.crv/)
+  const plugin = carvePlugin({ includes: false })
+  const code = await transformedCode(plugin, '{{ child.crv }}', '/tmp/entry.crv', { warn: (message: string) => warnings.push(message) })
+  assert.match(code, /child\.crv/)
   assert.deepEqual(warnings.map((item) => item.match(/\[([^\]]+)\]/)?.[1]), ['include-no-resolver', 'include-unresolved'])
 })
 
@@ -67,10 +52,8 @@ test('a build watches a missing include', async () => {
   const root = mkdtempSync(join(tmpdir(), 'vite-carve-missing-'))
   try {
     const watched: string[] = []
-    const hook = carvePlugin({ includeRoot: root }).transform
-    assert.ok(hook)
-    const fn = typeof hook === 'function' ? hook : hook.handler
-    await fn.call({ addWatchFile: (file: string) => watched.push(file), warn() {} } as never, '{{ chapter.crv }}', join(root, 'index.crv'))
+    const plugin = carvePlugin({ includeRoot: root })
+    await transform(plugin, '{{ chapter.crv }}', join(root, 'index.crv'), { ...quiet, addWatchFile: (file: string) => watched.push(file) })
     assert.deepEqual(watched, [join(root, 'chapter.crv')])
   } finally {
     rmSync(root, { recursive: true, force: true })
@@ -86,12 +69,8 @@ test('expands contained includes and watches their files', async () => {
     writeFileSync(child, 'Included text.')
     const plugin = carvePlugin({ includeRoot: root })
     const watched: string[] = []
-    const hook = plugin.transform
-    assert.ok(hook)
-    const fn = typeof hook === 'function' ? hook : hook.handler
-    const result = await fn.call({ addWatchFile: (file: string) => watched.push(file), warn() {} } as never, '{{ ../shared.crv }}', page)
-    assert.ok(result && typeof result !== 'string')
-    assert.match(result.code ?? '', /Included text\./)
+    const code = await transformedCode(plugin, '{{ ../shared.crv }}', page, { ...quiet, addWatchFile: (file: string) => watched.push(file) })
+    assert.match(code, /Included text\./)
     assert.deepEqual(watched, [child])
   } finally {
     rmSync(root, { recursive: true, force: true })
@@ -100,13 +79,7 @@ test('expands contained includes and watches their files', async () => {
 
 test('refuses a relative include root instead of rooting it at the cwd', async () => {
   const plugin = carvePlugin({ includeRoot: '..' })
-  const hook = plugin.transform
-  assert.ok(hook)
-  const fn = typeof hook === 'function' ? hook : hook.handler
-  await assert.rejects(
-    async () => fn.call({ addWatchFile() {}, warn() {} } as never, '{{ shared.crv }}', '/tmp/pages/index.crv'),
-    /absolute path/,
-  )
+  await assert.rejects(transform(plugin, '{{ shared.crv }}', '/tmp/pages/index.crv', quiet), /absolute path/)
 })
 
 test('includes only the named region of a file', async () => {
@@ -115,17 +88,9 @@ test('includes only the named region of a file', async () => {
     writeFileSync(join(root, 'shared.crv'), 'Before.\n\n%% #region intro\nInside the region.\n%% #endregion\n\nAfter.\n')
     const warnings: string[] = []
     const plugin = carvePlugin({ includeRoot: root })
-    const hook = plugin.transform
-    assert.ok(hook)
-    const fn = typeof hook === 'function' ? hook : hook.handler
-    const result = await fn.call(
-      { addWatchFile() {}, warn: (m: string) => warnings.push(m) } as never,
-      '{{ shared.crv @region:intro }}',
-      join(root, 'index.crv'),
-    )
-    assert.ok(result && typeof result !== 'string')
-    assert.match(result.code ?? '', /Inside the region\./)
-    assert.doesNotMatch(result.code ?? '', /Before\.|After\./)
+    const code = await transformedCode(plugin, '{{ shared.crv @region:intro }}', join(root, 'index.crv'), { ...quiet, warn: (m: string) => warnings.push(m) })
+    assert.match(code, /Inside the region\./)
+    assert.doesNotMatch(code, /Before\.|After\./)
     assert.deepEqual(warnings, [])
   } finally {
     rmSync(root, { recursive: true, force: true })
@@ -139,16 +104,8 @@ test('includes a named region of a source file as a code block', async () => {
     writeFileSync(file, 'import x from "y"\n// #region demo\nconst a = 1\n// #endregion\nexport {}\n')
     const watched: string[] = []
     const plugin = carvePlugin({ includeRoot: root })
-    const hook = plugin.transform
-    assert.ok(hook)
-    const fn = typeof hook === 'function' ? hook : hook.handler
-    const result = await fn.call(
-      { addWatchFile: (f: string) => watched.push(f), warn() {} } as never,
-      '{{ example.ts @region:demo @code:ts }}',
-      join(root, 'index.crv'),
-    )
-    assert.ok(result && typeof result !== 'string')
-    assert.match(result.code ?? '', /<pre><code class=\\"language-ts\\">const a = 1\\n<\/code><\/pre>/)
+    const code = await transformedCode(plugin, '{{ example.ts @region:demo @code:ts }}', join(root, 'index.crv'), { ...quiet, addWatchFile: (f: string) => watched.push(f) })
+    assert.match(code, /<pre><code class=\\"language-ts\\">const a = 1\\n<\/code><\/pre>/)
     assert.deepEqual(watched, [file])
   } finally {
     rmSync(root, { recursive: true, force: true })
@@ -157,11 +114,8 @@ test('includes a named region of a source file as a code block', async () => {
 
 async function warningsFor(options: Parameters<typeof carvePlugin>[0], source: string, id: string) {
   const plugin = carvePlugin(options)
-  const hook = plugin.transform
-  assert.ok(hook)
-  const fn = typeof hook === 'function' ? hook : hook.handler
   const warnings: string[] = []
-  await fn.call({ addWatchFile() {}, warn: (m: string) => warnings.push(m) } as never, source, id)
+  await transform(plugin, source, id, { ...quiet, warn: (m: string) => warnings.push(m) })
   return warnings
 }
 
@@ -321,18 +275,11 @@ test('selects records and columns of a CSV table include', async () => {
   const root = mkdtempSync(join(tmpdir(), 'vite-carve-rows-'))
   try {
     writeFileSync(join(root, 'data.csv'), 'a,b\n1,2\n3,4\n5,6\n')
-    const hook = carvePlugin({ includeRoot: root }).transform
-    assert.ok(hook)
-    const fn = typeof hook === 'function' ? hook : hook.handler
-    const result = await fn.call(
-      { addWatchFile() {}, warn() {} } as never,
-      '{table}\n{{ data.csv @code:csv @rows:3-4 @cols:"b" }}\n',
-      join(root, 'index.crv'),
-    )
-    assert.ok(result && typeof result !== 'string')
-    assert.match(result.code ?? '', /<th scope=\\"col\\">b<\/th>/)
-    assert.match(result.code ?? '', /<td>4<\/td><\/tr>\\n    <tr><td>6<\/td>/)
-    assert.doesNotMatch(result.code ?? '', /<td>2<\/td>|>a</)
+    const plugin = carvePlugin({ includeRoot: root })
+    const code = await transformedCode(plugin, '{table}\n{{ data.csv @code:csv @rows:3-4 @cols:"b" }}\n', join(root, 'index.crv'), quiet)
+    assert.match(code, /<th scope=\\"col\\">b<\/th>/)
+    assert.match(code, /<td>4<\/td><\/tr>\\n    <tr><td>6<\/td>/)
+    assert.doesNotMatch(code, /<td>2<\/td>|>a</)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

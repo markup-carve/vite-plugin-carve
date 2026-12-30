@@ -1,12 +1,15 @@
 {
   "name": "@markup-carve/vite-plugin-carve",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "type": "module",
   "description": "Vite plugin for importing Carve documents as rendered HTML",
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "https://github.com/markup-carve/vite-plugin-carve"
+  },
+  "engines": {
+    "node": ">=20.19.0"
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -30,7 +33,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@markup-carve/carve": "^0.2.3"
+    "@markup-carve/carve": "0.2.4"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
@@ -38,6 +41,6 @@
     "vite": "^6.0.0"
   },
   "peerDependencies": {
-    "vite": "^5.0.0 || ^6.0.0"
+    "vite": "^5.0.0 || ^6.0.0 || ^7.0.0 || ^8.0.0"
   }
 }
