@@ -30,6 +30,9 @@ entry of their own.
 
 ### Improvements
 
+- Vite 7 and 8 are supported, next to 5 and 6. With Vite 8, a watching build does
+  not notice when a missing include is created: edit the document or restart the
+  build (#71).
 - The README shows the TypeScript declaration for `.crv` imports (#65).
 
 ## 0.2.1 - 2026-12-19
