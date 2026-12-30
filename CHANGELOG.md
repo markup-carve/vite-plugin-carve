@@ -8,6 +8,30 @@ entry of their own.
 
 ## Unreleased
 
+## 0.2.2 - 2026-12-30
+
+### Fixes
+
+- `?raw` and `?url` imports of a `.crv` file return the document text and the
+  file's URL, not the rendered module (#66).
+- A document whose include is missing renders again once the file is created, in
+  the dev server and in a watching build. Before, the document itself had to be
+  edited (#66).
+- A global or sticky `include` expression no longer skips every second matching
+  document (#66).
+- With `render.headingIds` set, lint checks fragment links against the ids of the
+  rendered page. Before, it reported links that work and accepted links that do
+  not (#64).
+- Documents with many findings build faster: warning positions no longer take
+  quadratic time. A byte-order mark after the start of the document now counts as
+  a column, as in the engine (#64).
+- The message about suppressed diagnostics no longer calls render losses include
+  diagnostics (#64).
+
+### Improvements
+
+- The README shows the TypeScript declaration for `.crv` imports (#65).
+
 ## 0.2.1 - 2026-12-19
 
 ### Improvements
