@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import carvePlugin from './index.js'
-import { transform, transformedCode } from './transform.test.helper.js'
+import { quiet, transform, transformedCode } from './transform.test.helper.js'
 
 test('renders crv modules to html exports', async () => {
   const plugin = carvePlugin()
@@ -53,7 +53,7 @@ test('a build watches a missing include', async () => {
   try {
     const watched: string[] = []
     const plugin = carvePlugin({ includeRoot: root })
-    await transform(plugin, '{{ chapter.crv }}', join(root, 'index.crv'), { addWatchFile: (file: string) => watched.push(file) })
+    await transform(plugin, '{{ chapter.crv }}', join(root, 'index.crv'), { ...quiet, addWatchFile: (file: string) => watched.push(file) })
     assert.deepEqual(watched, [join(root, 'chapter.crv')])
   } finally {
     rmSync(root, { recursive: true, force: true })
@@ -69,7 +69,7 @@ test('expands contained includes and watches their files', async () => {
     writeFileSync(child, 'Included text.')
     const plugin = carvePlugin({ includeRoot: root })
     const watched: string[] = []
-    const code = await transformedCode(plugin, '{{ ../shared.crv }}', page, { addWatchFile: (file: string) => watched.push(file) })
+    const code = await transformedCode(plugin, '{{ ../shared.crv }}', page, { ...quiet, addWatchFile: (file: string) => watched.push(file) })
     assert.match(code, /Included text\./)
     assert.deepEqual(watched, [child])
   } finally {
@@ -79,7 +79,7 @@ test('expands contained includes and watches their files', async () => {
 
 test('refuses a relative include root instead of rooting it at the cwd', async () => {
   const plugin = carvePlugin({ includeRoot: '..' })
-  await assert.rejects(transform(plugin, '{{ shared.crv }}', '/tmp/pages/index.crv'), /absolute path/)
+  await assert.rejects(transform(plugin, '{{ shared.crv }}', '/tmp/pages/index.crv', quiet), /absolute path/)
 })
 
 test('includes only the named region of a file', async () => {
@@ -88,7 +88,7 @@ test('includes only the named region of a file', async () => {
     writeFileSync(join(root, 'shared.crv'), 'Before.\n\n%% #region intro\nInside the region.\n%% #endregion\n\nAfter.\n')
     const warnings: string[] = []
     const plugin = carvePlugin({ includeRoot: root })
-    const code = await transformedCode(plugin, '{{ shared.crv @region:intro }}', join(root, 'index.crv'), { warn: (m: string) => warnings.push(m) })
+    const code = await transformedCode(plugin, '{{ shared.crv @region:intro }}', join(root, 'index.crv'), { ...quiet, warn: (m: string) => warnings.push(m) })
     assert.match(code, /Inside the region\./)
     assert.doesNotMatch(code, /Before\.|After\./)
     assert.deepEqual(warnings, [])
@@ -104,7 +104,7 @@ test('includes a named region of a source file as a code block', async () => {
     writeFileSync(file, 'import x from "y"\n// #region demo\nconst a = 1\n// #endregion\nexport {}\n')
     const watched: string[] = []
     const plugin = carvePlugin({ includeRoot: root })
-    const code = await transformedCode(plugin, '{{ example.ts @region:demo @code:ts }}', join(root, 'index.crv'), { addWatchFile: (f: string) => watched.push(f) })
+    const code = await transformedCode(plugin, '{{ example.ts @region:demo @code:ts }}', join(root, 'index.crv'), { ...quiet, addWatchFile: (f: string) => watched.push(f) })
     assert.match(code, /<pre><code class=\\"language-ts\\">const a = 1\\n<\/code><\/pre>/)
     assert.deepEqual(watched, [file])
   } finally {
@@ -115,7 +115,7 @@ test('includes a named region of a source file as a code block', async () => {
 async function warningsFor(options: Parameters<typeof carvePlugin>[0], source: string, id: string) {
   const plugin = carvePlugin(options)
   const warnings: string[] = []
-  await transform(plugin, source, id, { warn: (m: string) => warnings.push(m) })
+  await transform(plugin, source, id, { ...quiet, warn: (m: string) => warnings.push(m) })
   return warnings
 }
 
@@ -276,7 +276,7 @@ test('selects records and columns of a CSV table include', async () => {
   try {
     writeFileSync(join(root, 'data.csv'), 'a,b\n1,2\n3,4\n5,6\n')
     const plugin = carvePlugin({ includeRoot: root })
-    const code = await transformedCode(plugin, '{table}\n{{ data.csv @code:csv @rows:3-4 @cols:"b" }}\n', join(root, 'index.crv'))
+    const code = await transformedCode(plugin, '{table}\n{{ data.csv @code:csv @rows:3-4 @cols:"b" }}\n', join(root, 'index.crv'), quiet)
     assert.match(code, /<th scope=\\"col\\">b<\/th>/)
     assert.match(code, /<td>4<\/td><\/tr>\\n    <tr><td>6<\/td>/)
     assert.doesNotMatch(code, /<td>2<\/td>|>a</)
