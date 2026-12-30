@@ -41,6 +41,10 @@ declare module '*.crv' {
 }
 ```
 
+## Known limitation
+
+With Vite 8, `vite build --watch` does not rebuild when a missing include is created ([#70](https://github.com/markup-carve/vite-plugin-carve/issues/70)). Edit the document or restart the build. The dev server is not affected.
+
 ## Documentation
 
 - [Carve documentation](https://markup-carve.github.io/carve/)
