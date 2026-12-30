@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, 'release/**']
 
 # A new push to a pull request cancels its older run; other events get their own group and always finish.
 concurrency:
@@ -14,10 +14,35 @@ concurrency:
 # Every job below carries a timeout-minutes bound. Without one a job inherits
 # GitHub's 360-minute default, and a stalled step can burn hours unnoticed.
 jobs:
+  vite:
+    name: Vite ${{ matrix.vite }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        vite: [5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm install --no-save vite@${{ matrix.vite }}
+      - run: npm run build
+      - run: npm test
+
+  # The required check: it tests the locked Vite version and fails when a matrix job did.
+  # A skipped job would count as passed, so it always runs.
   test:
+    needs: vite
+    if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      - name: Every supported Vite version passed
+        run: test "${{ needs.vite.result }}" = success
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:

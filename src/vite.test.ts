@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
-import { createServer, normalizePath } from 'vite'
+import { build, createServer, normalizePath, type Rollup } from 'vite'
 import carvePlugin, { type CarvePluginOptions } from './index.js'
 
 /** A dev server on `app/` of a scratch directory that holds `files`. */
@@ -97,3 +97,23 @@ test('refreshes the client result when only the SSR result has the created inclu
   await server.pluginContainer.watchChange(file, { event: 'create' })
   assert.match(await client(), /Included text/)
 })
+
+for (const ssr of [false, true]) {
+  test(`bundles a document and its include in ${ssr ? 'an SSR' : 'a client'} build`, async (t) => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'vite-carve-build-')))
+    t.after(() => rmSync(root, { recursive: true, force: true }))
+    writeFileSync(join(root, 'main.js'), "export { default as html, source } from './index.crv'\nexport { default as raw } from './index.crv?raw'\n")
+    writeFileSync(join(root, 'index.crv'), '{{ chapter.crv }}\n')
+    writeFileSync(join(root, 'chapter.crv'), 'Included text.\n')
+    const output = await build({
+      root,
+      configFile: false,
+      logLevel: 'silent',
+      plugins: [carvePlugin()],
+      build: { write: false, ssr, lib: { entry: 'main.js', formats: ['es'] } },
+    })
+    const [bundle] = [output].flat() as Rollup.RollupOutput[]
+    const module = await import(`data:text/javascript,${encodeURIComponent(bundle?.output[0].code ?? '')}`)
+    assert.deepEqual({ ...module }, { html: '<p>Included text.</p>', raw: '{{ chapter.crv }}\n', source: '{{ chapter.crv }}\n' })
+  })
+}
