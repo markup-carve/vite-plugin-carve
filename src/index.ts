@@ -184,8 +184,9 @@ export default function carvePlugin(options: CarvePluginOptions = {}): Plugin {
       const renderOptions = options.render ?? {}
       const rendered = renderWithDiagnostics(source, { ...renderOptions, includes })
       // Rolldown, which builds since Vite 8, prints a warning without its module; Rollup and the dev server name it.
-      const bare = server === undefined && (this.meta as { rolldownVersion?: string } | undefined)?.rolldownVersion !== undefined
-      const prefix = bare ? `${relative(process.cwd(), documentPath)}: ` : ''
+      const { environment, meta } = this as { environment?: { mode: string }, meta?: { rolldownVersion?: string } }
+      const bare = environment?.mode === 'build' && meta?.rolldownVersion !== undefined
+      const prefix = bare ? `${relative(process.cwd(), documentPath).split(sep).join('/')}: ` : ''
       const seen = new Set<string>()
       const report = (entry: Diagnostic) => {
         const key = diagnosticKey(entry)

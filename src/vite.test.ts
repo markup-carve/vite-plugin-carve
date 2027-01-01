@@ -128,20 +128,27 @@ test('a build and the dev server name the document of a warning once', async (t)
   const warnings: string[] = []
   const customLogger = createLogger('silent')
   customLogger.warn = (message) => {
-    if (message.includes('[broken-fragment-link]')) warnings.push(message)
+    if (message.includes('[broken-fragment-link]')) warnings.push(message.replaceAll('\\', '/'))
   }
   const config = { root, configFile: false as const, customLogger, plugins: [carvePlugin({ lint: true })] }
+  const checkBuild = async () => {
+    warnings.length = 0
+    await build({ ...config, build: { write: false, rollupOptions: { input: join(root, 'main.js') } } })
+    assert.equal(warnings.length, 2)
+    const shown = `${normalizePath(relative(process.cwd(), document))}: Link to `
+    for (const message of warnings) {
+      assert.ok(message.includes(shown), message)
+      assert.equal(message.split('d.crv').length, 2, message)
+    }
+  }
 
-  await build({ ...config, build: { write: false, rollupOptions: { input: join(root, 'main.js') } } })
-  assert.equal(warnings.length, 2)
-  const shown = `${relative(process.cwd(), document)}: Link to `
-  for (const message of warnings) assert.equal(message.split(shown).length, 2, message)
-  for (const message of warnings) assert.equal(message.split('d.crv').length, 2, message)
-
+  await checkBuild()
   warnings.length = 0
   const server = await createServer({ ...config, server: { middlewareMode: true, hmr: false, ws: false } })
-  t.after(() => server.close())
   await server.transformRequest('/d.crv')
+  await server.close()
   assert.equal(warnings.length, 2)
   for (const message of warnings) assert.equal(message.split('d.crv').length, 2, message)
+  // The same plugin instance builds again after it served.
+  await checkBuild()
 })
