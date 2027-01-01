@@ -37,7 +37,7 @@ Missing or unpaired regions produce Vite warnings. Included files are watched fo
 
 ## Diagnostics and lint
 
-Carve parse diagnostics and render losses, such as a blanked `javascript:` link, produce Vite warnings. Set `lint: true` to report lint findings as well. Findings in included files name that file.
+Carve parse diagnostics and render losses, such as a blanked `javascript:` link, produce Vite warnings that name the document. Set `lint: true` to report lint findings as well. Findings in included files name that file.
 
 ```ts
 carve({ lint: true })

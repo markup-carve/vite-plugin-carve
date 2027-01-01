@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import test, { type TestContext } from 'node:test'
-import { build, createServer, normalizePath, type Rollup } from 'vite'
+import { build, createLogger, createServer, normalizePath, type Rollup } from 'vite'
 import carvePlugin, { type CarvePluginOptions } from './index.js'
 
 /** A dev server on `app/` of a scratch directory that holds `files`. */
@@ -117,3 +117,41 @@ for (const ssr of [false, true]) {
     assert.deepEqual({ ...module }, { html: '<p>Included text.</p>', raw: '{{ chapter.crv }}\n', source: '{{ chapter.crv }}\n' })
   })
 }
+
+test('a build and the dev server name the document of a warning once', async (t) => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'carve-vite-warning-')))
+  t.after(() => rmSync(root, { recursive: true }))
+  const document = join(root, 'd.crv')
+  writeFileSync(document, '{{ part.crv }}\n\nSee [x](#nope).\n')
+  writeFileSync(join(root, 'part.crv'), 'See [y](#none).\n')
+  writeFileSync(join(root, 'main.js'), "import html from './d.crv'\nconsole.log(html)\n")
+  const warnings: string[] = []
+  const customLogger = createLogger('silent')
+  customLogger.warn = (message) => {
+    if (message.includes('[broken-fragment-link]')) warnings.push(message.replaceAll('\\', '/'))
+  }
+  const config = { root, configFile: false as const, customLogger, plugins: [carvePlugin({ lint: true })] }
+  const checkBuild = async () => {
+    warnings.length = 0
+    await build({ ...config, build: { write: false, rollupOptions: { input: join(root, 'main.js') } } })
+    assert.equal(warnings.length, 2)
+    const shown = `${normalizePath(relative(process.cwd(), document))}: Link to `
+    for (const message of warnings) {
+      assert.ok(message.includes(shown), message)
+      assert.equal(message.split('d.crv').length, 2, message)
+    }
+  }
+
+  await checkBuild()
+  warnings.length = 0
+  const server = await createServer({ ...config, server: { middlewareMode: true, hmr: false, ws: false } })
+  try {
+    await server.transformRequest('/d.crv')
+  } finally {
+    await server.close()
+  }
+  assert.equal(warnings.length, 2)
+  for (const message of warnings) assert.equal(message.split('d.crv').length, 2, message)
+  // The same plugin instance builds again after it served.
+  await checkBuild()
+})

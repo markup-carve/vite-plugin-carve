@@ -183,12 +183,16 @@ export default function carvePlugin(options: CarvePluginOptions = {}): Plugin {
 
       const renderOptions = options.render ?? {}
       const rendered = renderWithDiagnostics(source, { ...renderOptions, includes })
+      // Rolldown, which builds since Vite 8, prints a warning without its module; Rollup and the dev server name it.
+      const { environment, meta } = this as { environment?: { mode: string }, meta?: { rolldownVersion?: string } }
+      const bare = environment?.mode === 'build' && meta?.rolldownVersion !== undefined
+      const prefix = bare ? `${relative(process.cwd(), documentPath).split(sep).join('/')}: ` : ''
       const seen = new Set<string>()
       const report = (entry: Diagnostic) => {
         const key = diagnosticKey(entry)
         if (!seen.has(key)) {
           seen.add(key)
-          this.warn(warning(entry, documentPath, canonicalRoot, sources))
+          this.warn(prefix + warning(entry, documentPath, canonicalRoot, sources))
         }
       }
       for (const entry of rendered.diagnostics) {
@@ -196,7 +200,7 @@ export default function carvePlugin(options: CarvePluginOptions = {}): Plugin {
       }
       const suppressed = rendered.suppressedDiagnostics
       if (suppressed) {
-        this.warn(suppressed === 1 ? '1 diagnostic was not reported' : `${suppressed} diagnostics were not reported`)
+        this.warn(prefix + (suppressed === 1 ? '1 diagnostic was not reported' : `${suppressed} diagnostics were not reported`))
       }
       if (options.lint) {
         const selected = options.lint === true ? {} : options.lint
