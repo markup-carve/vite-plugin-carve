@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import test, { type TestContext } from 'node:test'
-import { build, createServer, normalizePath, type Rollup } from 'vite'
+import { build, createLogger, createServer, normalizePath, type Rollup } from 'vite'
 import carvePlugin, { type CarvePluginOptions } from './index.js'
 
 /** A dev server on `app/` of a scratch directory that holds `files`. */
@@ -117,3 +117,31 @@ for (const ssr of [false, true]) {
     assert.deepEqual({ ...module }, { html: '<p>Included text.</p>', raw: '{{ chapter.crv }}\n', source: '{{ chapter.crv }}\n' })
   })
 }
+
+test('a build and the dev server name the document of a warning once', async (t) => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'carve-vite-warning-')))
+  t.after(() => rmSync(root, { recursive: true }))
+  const document = join(root, 'd.crv')
+  writeFileSync(document, '{{ part.crv }}\n\nSee [x](#nope).\n')
+  writeFileSync(join(root, 'part.crv'), 'See [y](#none).\n')
+  writeFileSync(join(root, 'main.js'), "import html from './d.crv'\nconsole.log(html)\n")
+  const warnings: string[] = []
+  const customLogger = createLogger('silent')
+  customLogger.warn = (message) => {
+    if (message.includes('[broken-fragment-link]')) warnings.push(message)
+  }
+  const config = { root, configFile: false as const, customLogger, plugins: [carvePlugin({ lint: true })] }
+
+  await build({ ...config, build: { write: false, rollupOptions: { input: join(root, 'main.js') } } })
+  assert.equal(warnings.length, 2)
+  const shown = `${relative(process.cwd(), document)}: Link to `
+  for (const message of warnings) assert.equal(message.split(shown).length, 2, message)
+  for (const message of warnings) assert.equal(message.split('d.crv').length, 2, message)
+
+  warnings.length = 0
+  const server = await createServer({ ...config, server: { middlewareMode: true, hmr: false, ws: false } })
+  t.after(() => server.close())
+  await server.transformRequest('/d.crv')
+  assert.equal(warnings.length, 2)
+  for (const message of warnings) assert.equal(message.split('d.crv').length, 2, message)
+})
