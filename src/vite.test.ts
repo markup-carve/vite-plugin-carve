@@ -145,8 +145,11 @@ test('a build and the dev server name the document of a warning once', async (t)
   await checkBuild()
   warnings.length = 0
   const server = await createServer({ ...config, server: { middlewareMode: true, hmr: false, ws: false } })
-  await server.transformRequest('/d.crv')
-  await server.close()
+  try {
+    await server.transformRequest('/d.crv')
+  } finally {
+    await server.close()
+  }
   assert.equal(warnings.length, 2)
   for (const message of warnings) assert.equal(message.split('d.crv').length, 2, message)
   // The same plugin instance builds again after it served.
